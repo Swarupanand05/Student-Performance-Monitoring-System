@@ -1,10 +1,10 @@
-﻿
+
 @{
     ViewData["Title"] = "Login";
 }
 
-<!-- Custom CSS Link (Optional if not in site.css) -->
-<link rel="stylesheet" href="cdn.jsdelivr.net">
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
 <div class="login-page">
     <div class="container">
@@ -21,10 +21,10 @@
 
                     <form method="post">
                         <div class="mb-3">
-                            <label class="form-label small fw-bold">Email Address</label>
+                            <label class="form-label small fw-bold">Email Address or PRN</label>
                             <div class="input-group">
-                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope"></i></span>
-                                <input type="email" name="email" class="form-control border-start-0 ps-0" placeholder="name@email.com" required />
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-person"></i></span>
+                                <input type="text" name="email" class="form-control border-start-0 ps-0" placeholder="name@email.com or 12-digit PRN" required />
                             </div>
                         </div>
 

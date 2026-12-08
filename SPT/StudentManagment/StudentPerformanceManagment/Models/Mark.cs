@@ -1,4 +1,4 @@
-﻿using StudentPerformanceManagement.Models;
+using StudentPerformanceManagement.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace StudentPerformanceManagment.Models
@@ -24,33 +24,30 @@ namespace StudentPerformanceManagment.Models
 
         public int TotalObtained => this.TheoryMarks + this.LabMarks + this.InternalMarks;
 
-        public int MaxTotal => Subject.MaxTheoryMarks + Subject.MaxLabMarks + Subject.MaxInternalMarks; // Returns 100
-        public string ResultStatus
+        public int MaxTotal => (Subject?.MaxTheoryMarks ?? 40) + (Subject?.MaxLabMarks ?? 40) + (Subject?.MaxInternalMarks ?? 20);
+
+        public bool IsPass
         {
             get
             {
+                double theoryPass = (Subject?.MaxTheoryMarks ?? 40) * 0.40;   // 16
+                double labPass = (Subject?.MaxLabMarks ?? 40) * 0.40;         // 16
+                double internalPass = (Subject?.MaxInternalMarks ?? 20) * 0.40; // 8
 
-                double theoryPass = Subject.MaxTheoryMarks * 0.40;   // 16
-                double labPass = Subject.MaxLabMarks * 0.40;         // 16
-                double internalPass = Subject.MaxInternalMarks * 0.40; // 8
-
-                if (this.TheoryMarks >= theoryPass &&
-                    this.LabMarks >= labPass &&
-                    this.InternalMarks >= internalPass)
-                {
-                    return "Pass";
-                }
-
-                return "Fail";
+                return this.TheoryMarks >= theoryPass &&
+                       this.LabMarks >= labPass &&
+                       this.InternalMarks >= internalPass;
             }
         }
+
+        public string ResultStatus => IsPass ? "PASS" : "FAIL";
 
         public double Percentage
         {
             get
             {
                 if (MaxTotal == 0) return 0;
-                return (double)TotalObtained / MaxTotal * 100;
+                return Math.Round((double)TotalObtained / MaxTotal * 100, 2);
             }
         }
 
@@ -59,12 +56,15 @@ namespace StudentPerformanceManagment.Models
             get
             {
                 var reasons = new List<string>();
+                double theoryPass = (Subject?.MaxTheoryMarks ?? 40) * 0.40;
+                double labPass = (Subject?.MaxLabMarks ?? 40) * 0.40;
+                double internalPass = (Subject?.MaxInternalMarks ?? 20) * 0.40;
 
-                if (this.TheoryMarks < (Subject.MaxTheoryMarks * 0.40))
+                if (this.TheoryMarks < theoryPass)
                     reasons.Add("Failed Theory");
-                if (this.LabMarks < (Subject.MaxLabMarks * 0.40))
+                if (this.LabMarks < labPass)
                     reasons.Add("Failed Lab");
-                if (this.InternalMarks < (Subject.MaxInternalMarks * 0.40))
+                if (this.InternalMarks < internalPass)
                     reasons.Add("Failed Internal");
 
                 if (reasons.Count == 0) return "Promoted";
@@ -75,23 +75,26 @@ namespace StudentPerformanceManagment.Models
 
         public string FailedIn()
         {
-            int mt = Subject.MaxTheoryMarks;
-            int mi = Subject.MaxInternalMarks;
-            int ml = Subject.MaxLabMarks;
-            int passingPercent = Subject.PassingPercentEachComponent;
-            /*(current / maximum) * 100*/
+            int mt = Subject?.MaxTheoryMarks ?? 40;
+            int mi = Subject?.MaxInternalMarks ?? 20;
+            int ml = Subject?.MaxLabMarks ?? 40;
+            int passingPercent = Subject?.PassingPercentEachComponent ?? 40;
 
-            double theoryPercent = (TheoryMarks / (Double)mt) * 100;
-            double labPercent = (LabMarks / (Double)ml) * 100;
-            double internalPercent = (InternalMarks / (Double)mi) * 100;
+            double theoryPercent = mt > 0 ? (TheoryMarks / (double)mt) * 100 : 0;
+            double labPercent = ml > 0 ? (LabMarks / (double)ml) * 100 : 0;
+            double internalPercent = mi > 0 ? (InternalMarks / (double)mi) * 100 : 0;
 
-            if (theoryPercent < passingPercent && labPercent < passingPercent && internalPercent < passingPercent) return "TLI";
-            else if (theoryPercent < passingPercent && labPercent < passingPercent) return "TL";
-            else if (theoryPercent < passingPercent && internalPercent < passingPercent) return "TI";
-            else if (internalPercent < passingPercent && labPercent < passingPercent) return "IL";
-            else if (internalPercent < passingPercent) return "I";
-            else if (theoryPercent < passingPercent) return "T";
-            else if (labPercent < passingPercent) return "L";
+            bool tFail = theoryPercent < passingPercent;
+            bool lFail = labPercent < passingPercent;
+            bool iFail = internalPercent < passingPercent;
+
+            if (tFail && lFail && iFail) return "TLI";
+            if (tFail && lFail) return "TL";
+            if (tFail && iFail) return "TI";
+            if (iFail && lFail) return "IL";
+            if (tFail) return "T";
+            if (lFail) return "L";
+            if (iFail) return "I";
             return "P";
         }
 

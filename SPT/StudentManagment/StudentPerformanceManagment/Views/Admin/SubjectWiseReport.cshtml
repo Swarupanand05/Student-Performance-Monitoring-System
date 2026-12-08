@@ -1,4 +1,4 @@
-﻿@model StudentPerformanceManagment.Models.ViewModel.SubjectWiseReportVM
+@model StudentPerformanceManagment.Models.ViewModel.SubjectWiseReportVM
 
 <div class="container-fluid">
 
@@ -58,13 +58,13 @@
                                 <td>@item.TotalMarks</td>
                                 <td>@item.ObtainedMarks</td>
                                 <td>
-                                    @if (item.ResultStatus == "Pass")
+                                    @if (string.Equals(item.ResultStatus, "PASS", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        <span class="badge bg-success">Pass</span>
+                                        <span class="badge bg-success">PASS</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-danger">Fail</span>
+                                        <span class="badge bg-danger">FAIL</span>
                                     }
                                 </td>
                             </tr>

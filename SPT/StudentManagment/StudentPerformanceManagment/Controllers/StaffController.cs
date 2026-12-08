@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -84,58 +84,71 @@ namespace StudentPerformanceManagment.Controllers
 
 
         public IActionResult AddMark(int id)
-
         {
-
-            // id = 3;
             var task = _context.Tasks.Include(c => c.Course)
                 .Include(cg => cg.CourseGroup)
-                .Include(s=>s.Subject)
-                .Where(t => t.TasksId == id).FirstOrDefault();
+                .Include(s => s.Subject)
+                .FirstOrDefault(t => t.TasksId == id);
 
+            if (task == null)
+            {
+                TempData["Error"] = "Task not found.";
+                return RedirectToAction("MyTasks");
+            }
+
+            bool isExpired = task.Status == Status.Overdue || task.ValidTo < DateTime.Now || task.Status == Status.Completed;
+            ViewBag.IsExpired = isExpired;
+            ViewBag.Task = task;
 
             var students = _context.Students.Where(s => s.CourseGroupId == task.CourseGroupId)
                 .Select(s => new MarkViewModel
                 {
-
                     StudentId = s.StudentId,
                     SubjectId = task.SubjectId,
                     CourseGroupId = task.CourseGroupId,
-                   // CourseId = task.CourseId,
                     PRN = s.PRN,
                     Name = s.Name,
                     TaskId = task.TasksId,
                     TheoryMarks = _context.Marks.Where(m => m.TasksId == task.TasksId && m.StudentId == s.StudentId)
                                     .Select(m => m.TheoryMarks).FirstOrDefault(),
-
-
                     LabMarks = _context.Marks.Where(m => m.TasksId == task.TasksId && m.StudentId == s.StudentId)
                                     .Select(m => m.LabMarks).FirstOrDefault(),
-
                     InternalMarks = _context.Marks.Where(m => m.TasksId == task.TasksId && m.StudentId == s.StudentId)
                                     .Select(m => m.InternalMarks).FirstOrDefault(),
-                   
                 }).ToList();
 
-            UpdateStudentViewModel.markcount = _context.Marks.Where(m => m.TasksId == task.TasksId).Count();
-            UpdateStudentViewModel.studcount = students.Count();
-
+            int markCount = _context.Marks.Count(m => m.TasksId == task.TasksId);
+            ViewBag.MarkCount = markCount;
+            ViewBag.StudentCount = students.Count;
+            ViewBag.AllMarksEntered = students.Count > 0 && markCount >= students.Count;
 
             return View(students);
         }
 
-
-
         [HttpPost]
         public IActionResult SaveMark(UpdateStudentViewModel markviewmodel)
         {
+            var task = _context.Tasks.Find(markviewmodel.TaskId);
+            if (task == null)
+            {
+                TempData["Error"] = "Task not found.";
+                return RedirectToAction("MyTasks");
+            }
+
+            // Strictly enforce deadline and task status
+            if (task.Status == Status.Overdue || task.ValidTo < DateTime.Now)
+            {
+                TempData["Error"] = "Cannot save marks: The submission deadline has passed for this task.";
+                return RedirectToAction("AddMark", new { id = markviewmodel.TaskId });
+            }
+
+            if (task.Status == Status.Completed)
+            {
+                TempData["Error"] = "Cannot save marks: This task has already been finalized and completed.";
+                return RedirectToAction("AddMark", new { id = markviewmodel.TaskId });
+            }
+
             var subject = _context.Subjects.Find(markviewmodel.SubjectId);
-
-            var existingMark = _context.Marks
-                .FirstOrDefault(m => m.StudentId == markviewmodel.StudentId && m.TasksId == markviewmodel.TaskId);
-
-
-
             if (subject == null)
             {
                 TempData["Error"] = "Subject not found.";
@@ -146,11 +159,12 @@ namespace StudentPerformanceManagment.Controllers
                 markviewmodel.LabMarks < 0 || markviewmodel.LabMarks > subject.MaxLabMarks ||
                 markviewmodel.InternalMarks < 0 || markviewmodel.InternalMarks > subject.MaxInternalMarks)
             {
-                TempData["Error"] = $"Invalid Marks! Marks Cannot Above than Theory({subject.MaxTheoryMarks}), Lab({subject.MaxLabMarks}), Internal({subject.MaxInternalMarks})";
-
+                TempData["Error"] = $"Invalid Marks! Marks cannot exceed Theory({subject.MaxTheoryMarks}), Lab({subject.MaxLabMarks}), Internal({subject.MaxInternalMarks}).";
                 return RedirectToAction("AddMark", new { id = markviewmodel.TaskId });
             }
 
+            var existingMark = _context.Marks
+                .FirstOrDefault(m => m.StudentId == markviewmodel.StudentId && m.TasksId == markviewmodel.TaskId);
 
             if (existingMark != null)
             {
@@ -169,17 +183,15 @@ namespace StudentPerformanceManagment.Controllers
                     LabMarks = markviewmodel.LabMarks,
                     InternalMarks = markviewmodel.InternalMarks
                 };
-
-
                 _context.Marks.Add(newMark);
             }
-
 
             _context.SaveChanges();
             TempData["Success"] = "Marks saved successfully!";
             return RedirectToAction("AddMark", new { id = markviewmodel.TaskId });
         }
 
+        [HttpPost]
         public IActionResult CompleteTask(int taskId)
         {
             var task = _context.Tasks.Find(taskId);
@@ -187,9 +199,10 @@ namespace StudentPerformanceManagment.Controllers
             {
                 task.Status = Status.Completed;
                 _context.SaveChanges();
+                TempData["Success"] = "Task finalized and marked as completed!";
                 return RedirectToAction("Dashboard");
             }
-            return RedirectToAction("AddMark",new { taskId });
+            return RedirectToAction("MyTasks");
         }
         public async Task<IActionResult> MyTasks()
         {

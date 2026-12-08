@@ -28,9 +28,6 @@
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Staff" asp-action="MyTasks">
                     <i class="bi bi-list-check me-2"></i> My Tasks
                 </a>
-                <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Staff" asp-action="LateRequests">
-                    <i class="bi bi-list-check me-2"></i> Late Requests
-                </a>
             }
 
             @if (User.IsInRole("Admin"))
@@ -38,35 +35,31 @@
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="Dashboard">
                     <i class="bi bi-speedometer2 me-2"></i> Dashboard
                 </a>
-                <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="AddStaff">
-                    <i class="bi bi-person-plus me-2"></i> Add Staff
+                <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="Staff">
+                    <i class="bi bi-people me-2"></i> Staff Members
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="EnrollStudent">
                     <i class="bi bi-person-plus me-2"></i> Enroll Student
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="Courses">
-                    <i class="bi bi-person-plus me-2"></i> Courses
+                    <i class="bi bi-journal-bookmark me-2"></i> Courses
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="CourseGroups">
-                    <i class="bi bi-person-plus me-2"></i> Course Groups 
+                    <i class="bi bi-collection me-2"></i> Course Groups 
                 </a>
-
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="Subjects">
-                    <i class="bi bi-person-plus me-2"></i> Subject
+                    <i class="bi bi-book me-2"></i> Subjects
                 </a>
-
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="Tasks">
-                    <i class="bi bi-person-plus me-2"></i> Assign Task
+                    <i class="bi bi-calendar-check me-2"></i> Assign Tasks
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="SubjectWiseReport">
-                    <i class="bi bi-person-plus me-2"></i> Subjectwise Report
+                    <i class="bi bi-bar-chart me-2"></i> Subjectwise Report
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Admin" asp-action="CoursewiseReport">
-                    <i class="bi bi-person-plus me-2"></i> Coursewise Report
+                    <i class="bi bi-trophy me-2"></i> Coursewise Report
                 </a>
-
             }
-
 
             @if (User.IsInRole("Student"))
             {
@@ -74,16 +67,15 @@
                     <i class="bi bi-speedometer2 me-2"></i> Dashboard
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Student" asp-action="EditProfile">
-                    <i class="bi bi-person-circle me-2"></i> Profile
+                    <i class="bi bi-person me-2"></i> My Profile
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Student" asp-action="PerformanceCard">
-                    <i class="bi bi-person-circle me-2"></i> Performance
+                    <i class="bi bi-card-checklist me-2"></i> Performance
                 </a>
                 <a class="nav-link link-dark mb-1 d-flex align-items-center" asp-controller="Student" asp-action="CourseWiseReport">
-                    <i class="bi bi-person-circle me-2"></i> Ranking
+                    <i class="bi bi-trophy me-2"></i> Course Ranking
                 </a>
             }
-        </nav>
         </nav>
 
         <!-- Logout Section at Bottom -->

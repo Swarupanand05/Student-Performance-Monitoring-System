@@ -21,7 +21,7 @@ namespace StudentPerformanceManagment.Models
             {
                 var admin = new AppUser
                 {
-                    UserName = adminEmail,
+                    UserName = adminEmail,  
                     Email = adminEmail,
                     FullName = "System Admin",
                     EmailConfirmed = true

@@ -1,4 +1,4 @@
-﻿
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SPMS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="cdn.jsdelivr.net">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     
 
@@ -57,15 +57,13 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
-                @if (TempData["UserController"] != null)
-                {
-                    <a class="navbar-brand fw-bold text-primary" asp-controller="@TempData["UserController"]" asp-action="Dashboard">SPMS Portal</a>
+                @{
+                    string brandController = User.IsInRole("Admin") ? "Admin" : User.IsInRole("Staff") ? "Staff" : User.IsInRole("Student") ? "Student" : "Account";
+                    string brandAction = User.Identity?.IsAuthenticated == true ? "Dashboard" : "Login";
                 }
-                else
-                {
-                    <a class="navbar-brand fw-bold text-primary" asp-controller="Account" asp-action="Login">SPMS Portal</a>
-
-                }
+                <a class="navbar-brand fw-bold text-primary" asp-controller="@brandController" asp-action="@brandAction">
+                    <i class="bi bi-mortarboard-fill me-2"></i>SPMS Portal
+                </a>
                 <div class="ms-auto d-none d-md-block">
                     <small class="text-muted">Academic Session 2025</small>
                 </div>

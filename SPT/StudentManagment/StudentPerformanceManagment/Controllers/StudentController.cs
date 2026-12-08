@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -51,19 +51,8 @@ namespace StudentPerformanceManagement.Controllers
                     .CountAsync(s => s.CourseId == student.CourseId);
             }
 
-            //Finding the Rank 
-
-            var std = _context.Students
-                          .FirstOrDefault(s => s.Email == _userManager.GetUserName(User));
-
-            //var student = _context.Students
-            //    .Include(s => s.Course)
-            //    .Include(s => s.CourseGroup)
-            //    .Include(s => s.Marks)
-            //    .ThenInclude(m => m.Subject)
-            //    .FirstOrDefault(s => s.StudentId == std.StudentId);
-           
-            int rank = GetStudentRank(std.StudentId, student.CourseId);
+            // Finding the Rank
+            int rank = GetStudentRank(student.StudentId, student.CourseId);
 
             // 3. Mapping to ViewModel
             var stud = new StudentViewModel()
@@ -228,65 +217,61 @@ namespace StudentPerformanceManagement.Controllers
 
         public int GetStudentRank(int studentId, int courseId)
         {
-            var students = _context.Students.Where(s => s.CourseId == courseId).Include(s => s.Marks).ToList();
-            var markList = students.Select(s => new StudentMarks
-            {
-                StudentId = s.StudentId,
-                TotalMarks = s.Marks.Sum(m => m.TotalObtained)
-            }
-            ).OrderByDescending(sm => sm.TotalMarks);
+            var students = _context.Students
+                .Where(s => s.CourseId == courseId)
+                .Include(s => s.Marks)
+                .ToList();
 
-            int rank = 0;
-            int prevMarks = -1;
-
-            foreach (var item in markList)
-            {
-                if (item.TotalMarks != prevMarks)
+            var passList = students
+                .Where(s => s.Marks.Any() && s.Marks.All(m => m.IsPass))
+                .Select(s => new
                 {
-                    rank++;
-                    prevMarks = item.TotalMarks;
-                }
+                    s.StudentId,
+                    s.Name,
+                    TotalMarks = s.Marks.Sum(m => m.TotalObtained)
+                })
+                .OrderByDescending(sm => sm.TotalMarks)
+                .ThenBy(sm => sm.Name)
+                .ToList();
 
-                if (item.StudentId == studentId)
-                    return rank;
+            for (int i = 0; i < passList.Count; i++)
+            {
+                if (passList[i].StudentId == studentId)
+                    return i + 1;
             }
-            return 0;// student not found
+            return 0; // Not ranked / failed or not found
         }
 
-        public IActionResult PerformanceCard()
+        public async Task<IActionResult> PerformanceCard()
         {
-
-            var std = _context.Students
-                          .FirstOrDefault(s => s.Email == _userManager.GetUserName(User));
-
-            var student = _context.Students
+            var userId = _userManager.GetUserId(User);
+            var student = await _context.Students
                 .Include(s => s.Course)
                 .Include(s => s.CourseGroup)
                 .Include(s => s.Marks)
-                .ThenInclude(m => m.Subject)
-                .FirstOrDefault(s => s.StudentId == std.StudentId);
-            /*var subjects = _db.Students
-                .Include(s => s.Marks)
-                    .ThenInclude(m => m.Subject).ToList();*/
-            int rank = GetStudentRank(std.StudentId, student.CourseId);
+                    .ThenInclude(m => m.Subject)
+                .FirstOrDefaultAsync(s => s.AppUserId == userId);
+
             if (student == null)
                 return NotFound();
+
+            int rank = GetStudentRank(student.StudentId, student.CourseId);
 
             var vm = new PerformanceCard
             {
                 Rank = rank,
                 StudentPRN = student.PRN,
                 StudentName = student.Name,
-                CourseName = student.Course.CourseName,
+                CourseName = student.Course?.CourseName ?? "N/A",
                 Subjects = student.Marks.Select(m => new SubjectMarksViewModel
                 {
-                    SubjectName = m.Subject.SubjectName,
+                    SubjectName = m.Subject?.SubjectName ?? "Subject",
                     Theory = m.TheoryMarks,
                     Lab = m.LabMarks,
                     Internal = m.InternalMarks,
                     Total = m.TotalObtained,
-                    Status = m.ResultStatus == "Pass" ? true : false,
-                    MaxMarks = m.Subject.MaxLabMarks + m.Subject.MaxLabMarks + m.Subject.MaxInternalMarks,
+                    Status = m.IsPass,
+                    MaxMarks = m.MaxTotal,
                     FailedIn = m.FailedIn(),
                 }).ToList()
             };
@@ -349,11 +334,11 @@ namespace StudentPerformanceManagement.Controllers
 
                     if (marksEntered)
                     {
-                        if (m.TheoryMarks < (m.Subject.MaxTheoryMarks * 0.4)) failed += "T";
-                        if (m.LabMarks < (m.Subject.MaxLabMarks * 0.4)) failed += "L";
-                        if (m.InternalMarks < (m.Subject.MaxInternalMarks * 0.4)) failed += "I";
+                        if (m.TheoryMarks < 16) failed += "T";
+                        if (m.LabMarks < 16) failed += "L";
+                        if (m.InternalMarks < 8) failed += "I";
 
-                        isPass = failed.Length < 2;
+                        isPass = string.IsNullOrEmpty(failed);
                     }
                     else
                     {
@@ -371,10 +356,11 @@ namespace StudentPerformanceManagement.Controllers
                         TotalMarks = 100,
                         ObtainedMarks = m.TheoryMarks + m.LabMarks + m.InternalMarks,
                         FailedIn = failed,
-                        ResultStatus = marksEntered ? (isPass ? "Pass" : "Fail") : "Not Entered"
+                        ResultStatus = marksEntered ? (isPass ? "PASS" : "FAIL") : "Not Entered"
                     };
                 })
                 .OrderByDescending(x => x.ObtainedMarks)
+                .ThenBy(x => x.StudentName)
                 .ToList();
 
 
@@ -484,16 +470,11 @@ namespace StudentPerformanceManagement.Controllers
                     bool isLabPass = m.LabMarks >= 16;
                     bool isInternalPass = m.InternalMarks >= 8;
 
-                    int passCount = 0;
-                    if (isTheoryPass) passCount++;
-                    if (isLabPass) passCount++;
-                    if (isInternalPass) passCount++;
-
                     if (!isTheoryPass) failed += "T";
                     if (!isLabPass) failed += "L";
                     if (!isInternalPass) failed += "I";
 
-                    if (passCount < 2)
+                    if (!isTheoryPass || !isLabPass || !isInternalPass)
                         courseFail = true;
 
                     marksList.Add(new SubjectMarksVM
@@ -523,17 +504,14 @@ namespace StudentPerformanceManagement.Controllers
             .ThenBy(x => x.StudentName)
             .ToList();
 
-            int rank = 0, prev = -1;
-            foreach (var item in rankingList)
+            int rank = 1;
+            foreach (var item in rankingList.Where(r => r.ResultStatus == "PASS"))
             {
-                if (item.TotalMarks == prev)
-                    item.Rank = rank;
-                else
-                {
-                    rank++;
-                    item.Rank = rank;
-                    prev = item.TotalMarks;
-                }
+                item.Rank = rank++;
+            }
+            foreach (var item in rankingList.Where(r => r.ResultStatus == "FAIL"))
+            {
+                item.Rank = 0;
             }
 
             var model = new CourseWiseReportVM

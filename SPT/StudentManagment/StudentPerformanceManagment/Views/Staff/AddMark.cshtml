@@ -1,4 +1,4 @@
-﻿@using System.Linq;
+@using System.Linq;
 @using StudentPerformanceManagment.Models.ViewModel;
 @model List<StudentPerformanceManagment.Models.ViewModel.MarkViewModel>
 
@@ -43,6 +43,16 @@
 </style>
 
 
+@if (ViewBag.IsExpired == true)
+{
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-3 d-flex align-items-center">
+        <i class="bi bi-lock-fill fs-4 text-warning me-2"></i>
+        <div>
+            <strong>Evaluation Window Closed:</strong> The deadline for this task has passed or the task has been completed. Marks are displayed in read-only mode.
+        </div>
+    </div>
+}
+
 <div class="card border-0 shadow-sm rounded-4">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -72,13 +82,13 @@
                             <td class="fw-semibold" style="color: #2d3748;">@item.Name</td>
 
                             <td>
-                                <input name="TheoryMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.TheoryMarks" />
+                                <input name="TheoryMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.TheoryMarks" @(ViewBag.IsExpired == true ? "disabled" : "") />
                             </td>
                             <td>
-                                <input name="LabMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.LabMarks" />
+                                <input name="LabMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.LabMarks" @(ViewBag.IsExpired == true ? "disabled" : "") />
                             </td>
                             <td>
-                                <input name="InternalMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.InternalMarks" />
+                                <input name="InternalMarks" class="form-control form-control-sm text-center custom-input" min="0" type="number" value="@item.InternalMarks" @(ViewBag.IsExpired == true ? "disabled" : "") />
                             </td>
 
                             <td class="text-center">
@@ -88,9 +98,18 @@
                             </td>
 
                             <td class="pe-4 text-center">
-                                <button type="submit" class="btn btn-sm btn-dark rounded-3 px-3 py-1 fw-bold shadow-sm save-btn">
-                                    <i class="bi bi-check2-circle me-1"></i> Save
-                                </button>
+                                @if (ViewBag.IsExpired == true)
+                                {
+                                    <button type="button" class="btn btn-sm btn-secondary rounded-3 px-3 py-1" disabled>
+                                        <i class="bi bi-lock-fill me-1"></i> Locked
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="btn btn-sm btn-dark rounded-3 px-3 py-1 fw-bold shadow-sm save-btn">
+                                        <i class="bi bi-check2-circle me-1"></i> Save
+                                    </button>
+                                }
                             </td>
                         }
                     </tr>
@@ -100,10 +119,9 @@
     </div>
 
     <div class="card-footer bg-white border-0 py-4 text-center">
-
         @if (firstStudent != null)
         {
-            if (UpdateStudentViewModel.markcount == UpdateStudentViewModel.studcount)
+            if (ViewBag.AllMarksEntered == true && ViewBag.IsExpired != true)
             {
                 using (Html.BeginForm("CompleteTask", null, FormMethod.Post))
                 {
@@ -113,16 +131,13 @@
                     </button>
                 }
             }
-            @* else 
+            else if (ViewBag.IsExpired != true)
             {
-                using (Html.BeginForm("CompleteTask", null, FormMethod.Post))
-                {
-                    @Html.Hidden("taskId", firstStudent.TaskId)
-                    <button type="submit" class="btn btn-lg btn-success rounded-pill px-5 fw-bold shadow-sm transition-all hover-lift">
-                        <i class="bi bi-check-all me-2"></i> Finalize &amp; Mark Task as Completed
-                    </button>
-                }
-            } *@
+                <div class="text-muted small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Progress: <strong>@(ViewBag.MarkCount ?? 0)</strong> / <strong>@(ViewBag.StudentCount ?? 0)</strong> student marks saved. Save marks for all students to finalize.
+                </div>
+            }
         }
     </div>
 </div>

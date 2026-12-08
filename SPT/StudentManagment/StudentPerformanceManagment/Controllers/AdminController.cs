@@ -1,4 +1,4 @@
-﻿using EmailService;
+using EmailService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -62,7 +62,7 @@ namespace IdentityDemo.Controllers
         //List of staff
         public IActionResult Staff()
         {
-            var staffs = _context.Staffs.ToList();
+            var staffs = _context.Staffs.Include(s => s.Tasks).ToList();
             return View(staffs);
         }
 
@@ -76,22 +76,26 @@ namespace IdentityDemo.Controllers
 
         // ADD STAFF (POST)
         [HttpPost]
-        public async Task<IActionResult> AddStaff(string name, string email, string mobile)
+        public async Task<IActionResult> AddStaff(string name, string email, string? mobile, string? mobileNo)
         {
-            var tempPassword = "Temp@123";
+            string actualMobile = !string.IsNullOrWhiteSpace(mobileNo) ? mobileNo : (mobile ?? "");
+            string firstName = string.IsNullOrWhiteSpace(name) ? "Staff" : name.Trim().Split(' ')[0];
+            if (firstName.Length > 1)
+                firstName = char.ToUpper(firstName[0]) + firstName.Substring(1).ToLower();
+            else
+                firstName = firstName.ToUpper();
 
+            string finalPassword = $"{firstName}@{new Random().Next(1000, 9999)}";
 
             var user = new AppUser
             {
                 UserName = email,
                 Email = email,
                 FullName = name,
-                EmailConfirmed = true,
-                //Mobile = mobile
-
+                EmailConfirmed = true
             };
 
-            var result = await _userManager.CreateAsync(user, tempPassword);
+            var result = await _userManager.CreateAsync(user, finalPassword);
 
             if (result.Succeeded)
             {
@@ -102,49 +106,46 @@ namespace IdentityDemo.Controllers
                     Name = name,
                     Email = email,
                     AppUserId = user.Id,
-                    Mobile = mobile
+                    Mobile = actualMobile
                 };
 
                 _context.Staffs.Add(staff);
                 await _context.SaveChangesAsync();
 
-
-                string finalPassword = $"{staff.StaffId}@Sunbeam";
-
-
-                await _userManager.RemovePasswordAsync(user);
-                await _userManager.AddPasswordAsync(user, finalPassword);
-
                 TempData["Success"] = $"Staff added. Default Password: {finalPassword}";
 
-                var subject = "Welcome! Your Staff registraion is Complete";
+                var subject = "Welcome! Your Staff registration is Complete";
 
                 var body = $@"
                 <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 20px; border-radius: 10px;'>
                     <h2 style='color: #2c3e50;'>Welcome to the Portal, {staff.Name}!</h2>
-                    <p>Congratulations, your registraion has been processed successfully. You can now access your staff dashboard using the credentials below:</p>
+                    <p>Congratulations, your registration has been processed successfully. You can now access your staff dashboard using the credentials below:</p>
     
                     <div style='background-color: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff; margin: 20px 0;'>
                         <p style='margin: 5px 0;'><strong>Username :</strong> {staff.Email}</p>
                         <p style='margin: 5px 0;'><strong>Temporary Password:</strong> <code style='background: #eee; padding: 2px 5px;'>{finalPassword}</code></p>
                     </div>
 
-
-                    <div style='text-align: center; margin-top: 30px;'>
-                        <a href='yourportal.com' style='background-color: #007bff; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;'>Login to Dashboard</a>
-                    </div>
+                    <p style='color: #e67e22;'><strong>Note:</strong> Please change your password after initial login.</p>
 
                     <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;' />
                     <p style='font-size: 0.8em; color: #777;'>
                         Regards,<br/>
                         <strong>Admin Team</strong><br/>
-                        Student Performance Management System
+                        Student Performance Monitoring System
                     </p>
               </div>";
 
+                try
+                {
+                    await _emailSender.SendEmailAsync(staff.Email, subject, body);
+                }
+                catch
+                {
+                    TempData["Success"] = $"Staff added successfully. Default Password: {finalPassword} (Email delivery failed).";
+                }
 
-                await _emailSender.SendEmailAsync(staff.Email, subject, body);
-                return RedirectToAction("Dashboard", "Account");
+                return RedirectToAction("Dashboard", "Admin");
             }
 
             foreach (var error in result.Errors)
@@ -337,11 +338,11 @@ namespace IdentityDemo.Controllers
         [HttpPost]
         public async Task<IActionResult> EditTask(TasksViewModel vm)
         {
-            Tasks tasks = _context.Tasks.Where(t => t.SubjectId == vm.SubjectId && t.CourseGroupId == vm.CourseGroupId).FirstOrDefault();
+            Tasks tasks = _context.Tasks.Where(t => t.SubjectId == vm.SubjectId && t.CourseGroupId == vm.CourseGroupId && t.TasksId != vm.TasksId).FirstOrDefault();
             if (tasks != null)
             {
-                TempData["Error"] = "Task Is already Assign to some staff ";
-                return RedirectToAction("AddTask");
+                TempData["Error"] = "Task is already assigned for this subject and course group.";
+                return RedirectToAction("EditTask", new { id = vm.TasksId });
             }
             var task = await _context.Tasks.FindAsync(vm.TasksId);
             if (task == null) return NotFound();
@@ -359,19 +360,25 @@ namespace IdentityDemo.Controllers
             _context.Tasks.Update(task);
             await _context.SaveChangesAsync();
 
+            TempData["Success"] = "Task updated successfully.";
             return RedirectToAction("Tasks");
         }
 
-
-
-
-        public IActionResult DeleteTask(int id)
+        public async Task<IActionResult> DeleteTask(int id)
         {
-            var t = _context.Tasks.FirstOrDefault(x => x.TasksId == id);
+            var t = await _context.Tasks.FirstOrDefaultAsync(x => x.TasksId == id);
             if (t == null) return NotFound();
 
+            bool hasMarks = await _context.Marks.AnyAsync(m => m.TasksId == id);
+            if (hasMarks)
+            {
+                TempData["Error"] = "Cannot delete this task because marks have already been recorded for it.";
+                return RedirectToAction("Tasks");
+            }
+
             _context.Tasks.Remove(t);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Task deleted successfully.";
 
             return RedirectToAction("Tasks");
         }
@@ -448,7 +455,9 @@ namespace IdentityDemo.Controllers
                 return View(model);
             }
 
-            string defaultPassword = "Student@123";
+            string prn = GeneratePRN();
+            string last4 = prn.Length >= 4 ? prn.Substring(prn.Length - 4) : "1234";
+            string defaultPassword = $"{last4}@Sunbeam";
             string profileimage = "/uploads/StudProfile.jpg";
 
             var user = new AppUser
@@ -467,7 +476,7 @@ namespace IdentityDemo.Controllers
 
                 var student = new Student
                 {
-                    PRN = GeneratePRN(),
+                    PRN = prn,
                     Name = model.Name,
                     Email = model.Email,
                     AppUserId = user.Id,
@@ -480,7 +489,8 @@ namespace IdentityDemo.Controllers
                 _context.Students.Add(student);
                 await _context.SaveChangesAsync();
 
-                //return RedirectToAction("Dashboard", "Account");
+                TempData["Success"] = $"Student enrolled successfully! PRN: {student.PRN}, Password: {defaultPassword}";
+
                 var subject = "Welcome! Your Student Enrollment is Complete";
 
                 var body = $@"
@@ -489,26 +499,28 @@ namespace IdentityDemo.Controllers
                             <p>Congratulations, your enrollment has been processed successfully. You can now access your student dashboard using the credentials below:</p>
 
                             <div style='background-color: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff; margin: 20px 0;'>
-                                <p style='margin: 5px 0;'><strong>Username (PRN):</strong> {student.PRN}</p>
+                                <p style='margin: 5px 0;'><strong>Username (PRN or Email):</strong> {student.PRN} or {student.Email}</p>
                                 <p style='margin: 5px 0;'><strong>Temporary Password:</strong> <code style='background: #eee; padding: 2px 5px;'>{defaultPassword}</code></p>
                             </div>
 
                             <p style='color: #e67e22;'><strong>Note:</strong> For security reasons, please change your password immediately after your first login.</p>
 
-                            <div style='text-align: center; margin-top: 30px;'>
-                                <a href='yourportal.com' style='background-color: #007bff; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;'>Login to Dashboard</a>
-                            </div>
-
                             <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;' />
                             <p style='font-size: 0.8em; color: #777;'>
                                 Regards,<br/>
                                 <strong>Admin Team</strong><br/>
-                                Student Performance Management System
+                                Student Performance Monitoring System
                             </p>
                       </div>";
 
-
-                await _emailSender.SendEmailAsync(student.Email, subject, body);
+                try
+                {
+                    await _emailSender.SendEmailAsync(student.Email, subject, body);
+                }
+                catch
+                {
+                    TempData["Success"] = $"Student enrolled successfully! PRN: {student.PRN}, Password: {defaultPassword} (Email delivery failed).";
+                }
             }
 
             foreach (var error in result.Errors)
@@ -858,8 +870,7 @@ namespace IdentityDemo.Controllers
                     ObtainedMarks = m.TheoryMarks + m.LabMarks + m.InternalMarks,
 
                     ResultStatus =
-                        (
-                (m.TheoryMarks > 16 ? 1 : 0) + (m.LabMarks > 16 ? 1 : 0) + (m.InternalMarks > 8 ? 1 : 0)) >= 2 ? "PASS" : "FAIL"
+                        (m.TheoryMarks >= 16 && m.LabMarks >= 16 && m.InternalMarks >= 8) ? "PASS" : "FAIL"
                 })
                 .ToList();
 
@@ -955,6 +966,7 @@ namespace IdentityDemo.Controllers
                 };
             })
             .OrderByDescending(x => x.TotalMarks)
+            .ThenBy(x => x.StudentName)
             .ToList();
 
             // Rank only PASS students
